@@ -5,8 +5,6 @@
 #include "ErrorReporter.h"
 #include "Token.h"
 
-namespace minic {
-
 class Lexer {
 public:
     Lexer(const std::string& source, ErrorReporter& errors); //this is the constructor of the lexer
@@ -37,7 +35,9 @@ private:
     //so in this map like when we see int we check the map and see that its key is KW_INT
 
 
-    bool atEnd() const { return position >= source_code.size(); } //here we check if we reach the end of the file or not
+    bool atEnd() const{ 
+        return position >= source_code.size(); 
+    } //here we check if we reach the end of the file or not
     
 
     char peek(size_t offset = 0) const; //this function read a char with out changing and adding the position
@@ -59,5 +59,3 @@ private:
 
     void lexError(int line, int col, const std::string& msg); //this report the lexical errors we have
 };
-
-}  // namespace minic

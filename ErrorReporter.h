@@ -39,7 +39,38 @@ public:
         return (int)diags.size() - errorCount();
     }
 
-    bool hasErrors() const { //this checks if any errors have been reported
+    //these function count each error type alone
+    int lexicalErrorCount() const{
+        int n = 0;
+        for(size_t i = 0; i < diags.size(); i++){
+            if (diags[i].kind == ERR_LEXICAL && !diags[i].isWarning){
+                n++;
+            }
+        }
+        return n;
+    }
+
+    int syntaxErrorCount() const{
+        int n = 0;
+        for(size_t i = 0; i < diags.size(); i++){
+            if(diags[i].kind == ERR_SYNTAX && !diags[i].isWarning){
+                n++;
+            }
+        }
+        return n;
+    }
+
+    int semanticErrorCount() const {
+        int n = 0;
+        for(size_t i = 0; i < diags.size(); i++){
+            if(diags[i].kind == ERR_SEMANTIC && !diags[i].isWarning){
+                n++;
+            }
+        }
+        return n;
+    }
+
+    bool hasErrors() const{ //this checks if any errors have been reported
         return errorCount() > 0; 
     }
 

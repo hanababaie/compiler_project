@@ -2,8 +2,6 @@
 #include <cctype>
 
 
-namespace minic {
-
 static bool isAlpha(char c){ //this check if the letter we are reading is in alphabet(a-Z) or a underscore (_)
     return std::isalpha(static_cast<unsigned char>(c)) || c == '_'; 
 }
@@ -123,7 +121,7 @@ bool Lexer::match(char expected){//this function check the current char with the
 
 void Lexer::lexError(int line, int col, const std::string& msg){//here we are going to report a an error
     //this doesn't detect the error itself but it use other functions to detect the problem and call lexError() to report them
-    error.report(ErrorKind::Lexical, line, col, msg); 
+    error.report(ERR_LEXICAL, line, col, msg); 
 }
 
 void Lexer::skipWhitespaceAndComments(){//this function doesnt pass comments and whitespace to the parser
@@ -350,5 +348,3 @@ std::vector<Token> Lexer::tokenize(){ //this function collect all the tokens tha
     }
     return out;
 }
-
-}  // namespace minic

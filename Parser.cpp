@@ -4,72 +4,72 @@
 
 static const int MAX_DEPTH = 5000; //the maximum nesting depth
 
-//---------------------------------------------------------------- helpers
-static bool isTypeToken(TokenType t) { //this checks if the token is a type
+//helpers
+static bool isTypeToken(TokenType t){ //this checks if the token is a type
     return t == KW_INT || t == KW_BOOL || t == KW_VOID;
 }
 
-static TypeKind toTypeKind(TokenType t) { //this converts a type token to its TypeKind
+static TypeKind toTypeKind(TokenType t){ //this converts a type token to its TypeKind
     if (t == KW_INT) return T_INT;
     if (t == KW_BOOL) return T_BOOL;
     return T_VOID;
 }
 
-static bool startsExpr(TokenType t) { //this checks if the token can be the beginning of an expression
+static bool startsExpr(TokenType t){ //this checks if the token can be the beginning of an expression
     return t == KW_NOT || t == MINUS || t == INT_LIT || t == KW_TRUE ||
            t == KW_FALSE || t == IDENT || t == LPAREN;
 }
 
-static void setPos(Node* n, const Token& t) { //this sets the line and column of a node using a token
+static void setPos(Node* n, const Token& t){ //this sets the line and column of a node using a token
     n->line = t.line;
     n->col = t.col;
 }
 
-static std::string describeToken(const Token& t) { //this returns a readable description of a token
+static std::string describeToken(const Token& t){ //this returns a readable description of a token
     if (t.type == END_OF_FILE) //if it is the end of the file, return this message
         return "end of file";
 
     return "'" + t.lexeme + "'"; //otherwise, return the token's text inside quotes
 }
 
-Parser::Parser(const std::vector<Token>& tokens, ErrorReporter* errorReporter) { //this is the constructor of the parser
+Parser::Parser(const std::vector<Token>& tokens, ErrorReporter* errorReporter){ //this is the constructor of the parser
     toks = tokens; //copy the tokens into the parser
     errors = errorReporter; //store the pointer to the error reporter
     pos = 0; //start from the first token
     depth = 0; //start with no nested structures
 
     //make sure the list ends with END_OF_FILE
-    if (toks.empty() || toks[toks.size() - 1].type != END_OF_FILE) {
+    if (toks.empty() || toks[toks.size() - 1].type != END_OF_FILE){
         toks.push_back(makeToken(END_OF_FILE, "", 1, 1)); //add an EOF token to the end
     }
 }
 
-//----------------------------------------------------------- token helpers
-const Token& Parser::cur() const { //this returns the current token without changing the position
+//token helpers
+const Token& Parser::cur() const{ //this returns the current token without changing the position
     return toks[pos]; 
 }
 
-const Token& Parser::prev() const { //this returns the previous token
+const Token& Parser::prev() const{ //this returns the previous token
     if (pos > 0) //if there is a previous token, return it
         return toks[pos - 1];
 
     return toks[0]; //otherwise, return the first token
 }
 
-bool Parser::check(TokenType t) const { //this checks if the current token has the given type
+bool Parser::check(TokenType t) const{ //this checks if the current token has the given type
     return cur().type == t; 
 }
 
-Token Parser::advance() { //this returns the current token and moves to the next one
+Token Parser::advance(){ //this returns the current token and moves to the next one
     Token t = cur(); //store the current token
-    if (t.type != END_OF_FILE) //if it is not EOF, we move to the next token
+    if(t.type != END_OF_FILE) //if it is not EOF, we move to the next token
         pos++;
 
     return t; //return the stored token
 }
 
-bool Parser::match(TokenType t) { //this checks the current token and consumes it if its type matches
-    if (!check(t))  //if the current token does not match, we return false
+bool Parser::match(TokenType t){ //this checks the current token and consumes it if its type matches
+    if(!check(t))  //if the current token does not match, we return false
         return false;
 
     advance(); //if it matches, move to the next token
@@ -438,6 +438,23 @@ Stmt* Parser::parseWhile() { //this parses a while loop
 }
 
 //ForStmt -> for ( [init] ; [cond] ; [post] ) Stmt
+//this checks the third part of a for loop, it must be  i = ...  or  i++  or  i--
+static bool isValidForPost(Stmt* s) {
+    if (s->kind == N_ASSIGN) { //an assignment like i = i + 1 is fine
+        return true;
+    }
+    if (s->kind == N_EXPRSTMT) { //otherwise it must be an expression statement like i++
+        Expr* e = static_cast<ExprStmt*>(s)->expr;
+        if (e->kind == N_UNARY) {
+            UnaryExpr* u = static_cast<UnaryExpr*>(e);
+            bool isIncDec = u->isPostfix && (u->op == OP_INC || u->op == OP_DEC); //x++ or x--
+            bool isVariable = u->operand->kind == N_IDENTIFIER || u->operand->kind == N_ARRAYACCESS; //it must be on a variable or an array element
+            return isIncDec && isVariable;
+        }
+    }
+    return false; //anything else, like 1 + 2, is not allowed
+}
+
 Stmt* Parser::parseFor() { //this parses a for loop
     ForStmt* f = new ForStmt();
     setPos(f, advance());
@@ -456,8 +473,12 @@ Stmt* Parser::parseFor() { //this parses a for loop
             expect(ASSIGN, "'='");
             v->init = parseExpr();
             f->init = v;
-        } else { //otherwise, init is an assignment or an expression
-            f->init = parseSimple(false);   //an assignment or an expression
+        } else { //otherwise, init must be an assignment like i = 0
+            Token initTok = cur(); //we save where the init part starts, for the error message
+            f->init = parseSimple(false);   //we parse it as an assignment or an expression
+            if (f->init->kind != N_ASSIGN) { //but the grammar only allows an assignment here
+                softError(initTok, "for-loop initializer must be a declaration or an assignment");
+            }
         }
     }
     expect(SEMI, "';'");
@@ -469,8 +490,13 @@ Stmt* Parser::parseFor() { //this parses a for loop
     expect(SEMI, "';'");
 
     //the post part is also optional
-    if (!check(RPAREN)) 
+    if (!check(RPAREN)) {
+        Token postTok = cur(); //we save where the post part starts, for the error message
         f->post = parseSimple(false);
+        if (!isValidForPost(f->post)) { //the grammar only allows i = ..., i++ or i--
+            softError(postTok, "for-loop update must be an assignment, 'x++' or 'x--'");
+        }
+    }
 
     expect(RPAREN, "')'");
 
