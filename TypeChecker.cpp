@@ -2,7 +2,6 @@
 // it uses the AST and the symbol table to find semantic errors
 #include "TypeChecker.h"
 
-// these functions put quotes around names and types in error messages
 static std::string quote(const std::string& s) { return "'" + s + "'"; }
 static std::string quoteType(const Type& t) { return "'" + t.toString() + "'"; }
 
@@ -100,9 +99,9 @@ static void rememberDeclaredName(std::map<std::string, Position>& m, Stmt* s) {
 
 // This opens a new scope and saves declarations that appear later in it
 void TypeChecker::pushScope(const std::vector<Stmt*>* stmts) {
-    symbols->enterScope(); // start a new scope in the symbol table
+    symbols->enterScope();// start a new scope in the symbol table
     std::map<std::string, Position> later;
-    pending.push_back(later); // Keep the declarations for this scope
+    pending.push_back(later);// Keep the declarations for this scope
     if (stmts == NULL) return;
     // Save the names of declarations in this block
     for (size_t i = 0; i < stmts->size(); i++) {
@@ -143,7 +142,7 @@ Type TypeChecker::value(Expr* e) {
 
 // This looks for a name in the symbol table and reports an error if it is missing
 Symbol* TypeChecker::resolve(const std::string& name, Node* at, bool isCall) {
-    Symbol* s = symbols->lookup(name); // search in the current and outer scopes
+    Symbol* s = symbols->lookup(name);// search in the current and outer scopes
     if (s != NULL) return s;
     // if it was not found, check whether it is declared later in an open scope
     for (int i = (int)pending.size() - 1; i >= 0; i--) {
@@ -161,7 +160,7 @@ Symbol* TypeChecker::resolve(const std::string& name, Node* at, bool isCall) {
 
 // This adds a name to the current scope and reports if it was already declared
 Symbol* TypeChecker::declareSymbol(Node* at, const Symbol& proto) {
-    Symbol sym = proto; // Make a copy before adding the source position
+    Symbol sym = proto;// Make a copy before adding the source position
     sym.line = at->line;
     sym.col = at->col;
     Symbol* s = symbols->declare(sym);
@@ -199,7 +198,6 @@ bool TypeChecker::alwaysReturns(Stmt* s) {
     if (s == NULL) return false;
     if (s->kind == N_RETURN) return true;
     if (s->kind == N_BLOCK) {
-        // Check the statements inside the block
         Block* b = static_cast<Block*>(s);
         for (size_t i = 0; i < b->stmts.size(); i++) {
             if (alwaysReturns(b->stmts[i])) return true;
@@ -284,7 +282,7 @@ void TypeChecker::checkStmt(Stmt* s) {
 void TypeChecker::checkVarDecl(VarDecl* n) {
     // Create the type written in the variable declaration
     Type declared(n->baseType, n->isArray, n->arraySize);
-    bool bad = false;   // true if the declaration has an error
+    bool bad = false;    // true if the declaration has an error
     if (n->baseType == T_VOID) {
         error(n, "variable " + quote(n->name) + " cannot have type 'void'");
         bad = true;
@@ -303,7 +301,7 @@ void TypeChecker::checkVarDecl(VarDecl* n) {
                 error(list, quote(n->name) + " is not an array; an initializer list cannot be used");
             }
             for (size_t i = 0; i < list->elements.size(); i++) {
-                Expr* e = list->elements[i]; // check each array element
+                Expr* e = list->elements[i];// check each array element
                 Type t = value(e);
                 if (n->isArray && !bad && !t.isError() && !t.equals(Type(n->baseType))) {
                     error(e, "array element initializer has type " + quoteType(t) +
@@ -385,7 +383,7 @@ void TypeChecker::checkParam(Param* n) {
     n->symbol = declareSymbol(n, s);
 }
 
-void TypeChecker::checkFunction(FunctionDecl* n) {
+void TypeChecker::checkFunction(FunctionDecl* n) { 
     // Remember which function is being checked
     currentFunction = n;
     loopDepth = 0;
@@ -462,7 +460,7 @@ void TypeChecker::checkWhile(WhileStmt* n) {
 
 void TypeChecker::checkFor(ForStmt* n) {
     // The for loop has its own scope for the loop variable
-    pushScope(NULL);   // the loop variable lives in its own scope
+    pushScope(NULL);   // the loop variable lives in its own scope  
     if (n->init != NULL) checkStmt(n->init);
     if (n->cond != NULL) {
         Type t = value(n->cond);
@@ -556,7 +554,7 @@ void TypeChecker::checkArrayAccess(ArrayAccess* n) {
         }
         return;
     }
-    n->type = Type(s->type.kind);   // The type of one element
+    n->type = Type(s->type.kind);   // the type of one element
     // if the index is a constant, check that it is inside the array
     long long v;
     if (index.isInt() && s->type.arraySize > 0 && tryEval(n->index, v) &&
@@ -586,7 +584,6 @@ void TypeChecker::checkCall(CallExpr* n) {
         return;
     }
     for (size_t i = 0; i < n->args.size(); i++) {
-        // Compare each argument type with its parameter type
         const Type& argType = n->args[i]->type;
         const Type& paramType = s->paramTypes[i];
         if (!argType.isError() && !paramType.isError() && !argType.equals(paramType)) {
@@ -598,7 +595,7 @@ void TypeChecker::checkCall(CallExpr* n) {
 }
 
 void TypeChecker::checkUnary(UnaryExpr* n) {
-    // First check the type of the operand
+     // First check the type of the operand
     Type t = value(n->operand);
     n->type = Type(T_ERROR);
 
@@ -636,7 +633,7 @@ void TypeChecker::checkUnary(UnaryExpr* n) {
     if (n->op == OP_NOT) {
         if (!t.isBool()) error(n, "operator 'not' requires a bool operand, got " + quoteType(t));
         else n->type = Type(T_BOOL);
-    } else {   // this is the unary minus operation
+    } else {   // unary minus
         if (!t.isInt()) error(n, "unary '-' requires an int operand, got " + quoteType(t));
         else n->type = Type(T_INT);
     }
@@ -647,7 +644,7 @@ void TypeChecker::checkBinary(BinaryExpr* n) {
     Type l = value(n->lhs);
     Type r = value(n->rhs);
     n->type = Type(T_ERROR);
-    if (l.isError() || r.isError()) return;   // One of the operands already has an error
+    if (l.isError() || r.isError()) return;    // One of the operands already has an error
     std::string op = opName(n->op);
     std::string got = "got " + quoteType(l) + " and " + quoteType(r);
 

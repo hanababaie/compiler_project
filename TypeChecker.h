@@ -35,6 +35,7 @@ private:
     //It helps report using a name before its declaration
     std::vector< std::map<std::string, Position> > pending;
 
+  
     //General helper functions
     void error(Node* n, const std::string& msg); //Reports an error at a node
     void warn(Node* n, const std::string& msg); //Reports a warning at a node

@@ -1,4 +1,3 @@
-
 // This file runs all phases of the compiler and prints their results
 #include <fstream>
 #include <iomanip>
@@ -40,7 +39,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    // Read the source code from a file or from standard input
+    // Read the source code from a file or from standard input.
     std::string fileName = argv[1];
     std::stringstream buffer;
 
@@ -130,9 +129,10 @@ int main(int argc, char** argv) {
 
     std::cout << "[SEMANTIC ANALYSIS]\n";
 
+    // Run semantic analysis only if the previous phases have no errors.
     if (!errors.hasErrors()) {
         TypeChecker checker(&symbols, &errors);
-        checker.check(program); // check types and other semantic rules
+        checker.check(program);// check types and other semantic rules
         semanticAnalysisRan = true;
 
         std::cout << "Type checking completed.\n";
@@ -189,7 +189,7 @@ int main(int argc, char** argv) {
 
     // Delete all AST nodes that were created during parsing
     freeAllNodes();
-
+    
     // return 1 if there were errors, otherwise return 0
     return errors.hasErrors() ? 1 : 0;
 }
