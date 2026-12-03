@@ -1,21 +1,26 @@
-// TypeChecker.cpp
+// This file checks the types and other semantic rules of the program
+// it uses the AST and the symbol table to find semantic errors
 #include "TypeChecker.h"
 
+// these functions put quotes around names and types in error messages
 static std::string quote(const std::string& s) { return "'" + s + "'"; }
 static std::string quoteType(const Type& t) { return "'" + t.toString() + "'"; }
 
-// ------------------------------------------------- compile-time evaluation
-// Tries to compute the value of a constant expression (true = 1, false = 0).
-// Returns false if the expression is not constant (or divides by zero).
+// Compile-time evaluation
+// This function tries to calculate the value of a constant expression
+// True is treated as 1 and false as 0
+// If the expression is not constant or has division by zero, it returns false
 static bool tryEval(Expr* e, long long& out) {
     switch (e->kind) {
         case N_LITERAL: {
+            // literals already have a value, so we can use it directly
             Literal* l = static_cast<Literal*>(e);
             if (l->isBool) out = l->boolValue ? 1 : 0;
             else out = l->intValue;
             return true;
         }
         case N_IDENTIFIER: {
+            // a constant identifier can also be used in a constant expression
             Identifier* id = static_cast<Identifier*>(e);
             if (id->symbol != NULL && id->symbol->kind == SYM_CONSTANT && id->symbol->hasConstValue) {
                 out = id->symbol->constValue;
@@ -24,6 +29,7 @@ static bool tryEval(Expr* e, long long& out) {
             return false;
         }
         case N_UNARY: {
+            // Calculate unary operations like minus and not
             UnaryExpr* u = static_cast<UnaryExpr*>(e);
             if (u->isPostfix || !tryEval(u->operand, out)) return false;
             if (u->op == OP_NEG) { out = -out; return true; }
@@ -31,6 +37,7 @@ static bool tryEval(Expr* e, long long& out) {
             return false;
         }
         case N_BINARY: {
+            // First calculate both sides, then apply the operator
             BinaryExpr* b = static_cast<BinaryExpr*>(e);
             long long l, r;
             if (!tryEval(b->lhs, l) || !tryEval(b->rhs, r)) return false;
@@ -56,8 +63,10 @@ static bool tryEval(Expr* e, long long& out) {
     }
 }
 
-// ---------------------------------------------------------------- helpers
+// helpers
+// These are the general functions used by the type checker
 TypeChecker::TypeChecker(SymbolTable* symbolTable, ErrorReporter* errorReporter) {
+    // Save the objects that the type checker needs
     symbols = symbolTable;
     errors = errorReporter;
     currentFunction = NULL;
@@ -65,16 +74,19 @@ TypeChecker::TypeChecker(SymbolTable* symbolTable, ErrorReporter* errorReporter)
 }
 
 void TypeChecker::error(Node* n, const std::string& msg) {
+    // report the error using the node position
     errors->report(ERR_SEMANTIC, n->line, n->col, msg);
 }
 
 void TypeChecker::warn(Node* n, const std::string& msg) {
+    // report a warning using the node position
     errors->warning(ERR_SEMANTIC, n->line, n->col, msg);
 }
 
-// Remembers the name of a declaration (if it is one) in the "pending" map.
+// This saves the name and position of a variable or constant declared later
 static void rememberDeclaredName(std::map<std::string, Position>& m, Stmt* s) {
     std::string name;
+    // get the name only when this statement declares a variable or constant
     if (s->kind == N_VARDECL) name = static_cast<VarDecl*>(s)->name;
     else if (s->kind == N_CONSTDECL) name = static_cast<ConstDecl*>(s)->name;
     else return;
@@ -86,25 +98,27 @@ static void rememberDeclaredName(std::map<std::string, Position>& m, Stmt* s) {
     }
 }
 
-// Opens a new scope. 'stmts' are the statements of the block (or NULL): their
-// declared names are remembered as "declared later".
+// This opens a new scope and saves declarations that appear later in it
 void TypeChecker::pushScope(const std::vector<Stmt*>* stmts) {
-    symbols->enterScope();
+    symbols->enterScope(); // start a new scope in the symbol table
     std::map<std::string, Position> later;
-    pending.push_back(later);
+    pending.push_back(later); // Keep the declarations for this scope
     if (stmts == NULL) return;
+    // Save the names of declarations in this block
     for (size_t i = 0; i < stmts->size(); i++) {
         rememberDeclaredName(pending.back(), (*stmts)[i]);
     }
 }
 
 void TypeChecker::popScope() {
+    // leave the current scope in both lists
     symbols->exitScope();
     pending.pop_back();
 }
 
-// The body of an if/while/for. A body that is not a block still gets its own scope.
+// This checks the body of if, while or for; a single statement also gets a scope
 void TypeChecker::checkBody(Stmt* s) {
+    // a block already creates its own scope
     if (s->kind == N_BLOCK) {
         checkStmt(s);
         return;
@@ -114,9 +128,10 @@ void TypeChecker::checkBody(Stmt* s) {
     popScope();
 }
 
-// Checks an expression that must produce a value (a void call is not allowed).
+// This checks an expression that must have a value; a void call cannot be used here
 Type TypeChecker::value(Expr* e) {
     checkExpr(e);
+    // a void function does not return a value
     if (e->type.kind == T_VOID) {
         std::string who = "call";
         if (e->kind == N_CALL) who = static_cast<CallExpr*>(e)->callee;
@@ -126,11 +141,11 @@ Type TypeChecker::value(Expr* e) {
     return e->type;
 }
 
-// Finds a name. Reports an error if it does not exist.
+// This looks for a name in the symbol table and reports an error if it is missing
 Symbol* TypeChecker::resolve(const std::string& name, Node* at, bool isCall) {
-    Symbol* s = symbols->lookup(name);
+    Symbol* s = symbols->lookup(name); // search in the current and outer scopes
     if (s != NULL) return s;
-    // not visible: is it declared LATER in an open scope?
+    // if it was not found, check whether it is declared later in an open scope
     for (int i = (int)pending.size() - 1; i >= 0; i--) {
         std::map<std::string, Position>::iterator it = pending[i].find(name);
         if (it != pending[i].end()) {
@@ -144,9 +159,9 @@ Symbol* TypeChecker::resolve(const std::string& name, Node* at, bool isCall) {
     return NULL;
 }
 
-// Adds a symbol to the current scope. Reports an error on redefinition.
+// This adds a name to the current scope and reports if it was already declared
 Symbol* TypeChecker::declareSymbol(Node* at, const Symbol& proto) {
-    Symbol sym = proto;
+    Symbol sym = proto; // Make a copy before adding the source position
     sym.line = at->line;
     sym.col = at->col;
     Symbol* s = symbols->declare(sym);
@@ -161,7 +176,7 @@ Symbol* TypeChecker::declareSymbol(Node* at, const Symbol& proto) {
     return s;
 }
 
-// Is e a constant expression? (literals, 'final' constants, and operators on them)
+// This checks whether an expression contains only constant values and operations
 bool TypeChecker::isConstExpr(Expr* e) {
     if (e->kind == N_LITERAL) return true;
     if (e->kind == N_IDENTIFIER) {
@@ -179,11 +194,12 @@ bool TypeChecker::isConstExpr(Expr* e) {
     return false;
 }
 
-// Does this statement always end with a return? (careful: may say "no" too often)
+// This checks if a statement always returns from the function
 bool TypeChecker::alwaysReturns(Stmt* s) {
     if (s == NULL) return false;
     if (s->kind == N_RETURN) return true;
     if (s->kind == N_BLOCK) {
+        // Check the statements inside the block
         Block* b = static_cast<Block*>(s);
         for (size_t i = 0; i < b->stmts.size(); i++) {
             if (alwaysReturns(b->stmts[i])) return true;
@@ -191,23 +207,25 @@ bool TypeChecker::alwaysReturns(Stmt* s) {
         return false;
     }
     if (s->kind == N_IF) {
+        // both branches must return, and an else branch must exist
         IfStmt* i = static_cast<IfStmt*>(s);
         return i->elseBranch != NULL && alwaysReturns(i->thenBranch) && alwaysReturns(i->elseBranch);
     }
     return false;
 }
 
-// ---------------------------------------------------------------- program
+// program
+// this part starts semantic checking for the whole program
 void TypeChecker::check(Program* n) {
-    // names of global variables/constants (for "used before its declaration")
+    // save global names so we can detect use before declaration
     std::map<std::string, Position> globalNames;
     pending.push_back(globalNames);
     for (size_t i = 0; i < n->decls.size(); i++) {
         rememberDeclaredName(pending.back(), n->decls[i]);
     }
 
-    // Pass 1: register the signature of every function. This allows calling a
-    // function that is defined later in the file, and mutual recursion.
+    // First, save all function names and parameter types
+    // This lets functions call other functions declared later in the file
     for (size_t i = 0; i < n->decls.size(); i++) {
         if (n->decls[i]->kind != N_FUNCTION) continue;
         FunctionDecl* f = static_cast<FunctionDecl*>(n->decls[i]);
@@ -229,15 +247,17 @@ void TypeChecker::check(Program* n) {
         warn(n, "'main' is expected to be declared as 'int main()'");
     }
 
-    // Pass 2: check everything in source order.
+    // Now check all declarations in the order they appear in the source code
     for (size_t i = 0; i < n->decls.size(); i++) {
         checkStmt(n->decls[i]);
     }
     pending.pop_back();
 }
 
-// ----------------------------------------------------------- declarations
+// Declarations
+// These functions check variables, constants, parameters and functions
 void TypeChecker::checkStmt(Stmt* s) {
+    // Choose the right function based on the kind of statement
     switch (s->kind) {
         case N_VARDECL: checkVarDecl(static_cast<VarDecl*>(s)); break;
         case N_CONSTDECL: checkConstDecl(static_cast<ConstDecl*>(s)); break;
@@ -262,8 +282,9 @@ void TypeChecker::checkStmt(Stmt* s) {
 }
 
 void TypeChecker::checkVarDecl(VarDecl* n) {
+    // Create the type written in the variable declaration
     Type declared(n->baseType, n->isArray, n->arraySize);
-    bool bad = false;   // true if the declaration itself is wrong
+    bool bad = false;   // true if the declaration has an error
     if (n->baseType == T_VOID) {
         error(n, "variable " + quote(n->name) + " cannot have type 'void'");
         bad = true;
@@ -275,14 +296,14 @@ void TypeChecker::checkVarDecl(VarDecl* n) {
 
     if (n->init != NULL) {
         if (n->init->kind == N_INITLIST) {
-            // int a[3] = {1, 2, 3};
+            // This is an array initializer, for example: int a[3] = {1, 2, 3};
             InitList* list = static_cast<InitList*>(n->init);
             list->type = declared;
             if (!n->isArray) {
                 error(list, quote(n->name) + " is not an array; an initializer list cannot be used");
             }
             for (size_t i = 0; i < list->elements.size(); i++) {
-                Expr* e = list->elements[i];
+                Expr* e = list->elements[i]; // check each array element
                 Type t = value(e);
                 if (n->isArray && !bad && !t.isError() && !t.equals(Type(n->baseType))) {
                     error(e, "array element initializer has type " + quoteType(t) +
@@ -298,7 +319,7 @@ void TypeChecker::checkVarDecl(VarDecl* n) {
                             std::to_string(list->elements.size()) + " values were given");
             }
         } else {
-            // int x = expression;
+            // This is a normal variable initializer, for example: int x = 5;
             Type t = value(n->init);
             if (n->isArray) {
                 error(n->init, "array " + quote(n->name) + " must be initialized with a list {...}");
@@ -318,11 +339,12 @@ void TypeChecker::checkVarDecl(VarDecl* n) {
     if (bad) s.type = Type(T_ERROR);
     else s.type = declared;
     s.hasInit = (n->init != NULL);
-    // declared AFTER its initializer was checked
+    // add the variable after checking its initializer
     n->symbol = declareSymbol(n, s);
 }
 
 void TypeChecker::checkConstDecl(ConstDecl* n) {
+    // Constants must have a valid type and an initializer
     bool bad = (n->baseType == T_VOID);
     if (bad) error(n, "constant " + quote(n->name) + " cannot have type 'void'");
     Type declared(n->baseType);
@@ -342,6 +364,7 @@ void TypeChecker::checkConstDecl(ConstDecl* n) {
     else s.type = declared;
     s.hasInit = true;
     long long v;
+    // Save the value if the constant expression can be calculated
     if (!bad && tryEval(n->init, v)) {
         s.hasConstValue = true;
         s.constValue = v;
@@ -350,6 +373,7 @@ void TypeChecker::checkConstDecl(ConstDecl* n) {
 }
 
 void TypeChecker::checkParam(Param* n) {
+    // add the function parameter to the current scope
     bool bad = (n->baseType == T_VOID);
     if (bad) error(n, "parameter " + quote(n->name) + " cannot have type 'void'");
     Symbol s;
@@ -362,14 +386,16 @@ void TypeChecker::checkParam(Param* n) {
 }
 
 void TypeChecker::checkFunction(FunctionDecl* n) {
+    // Remember which function is being checked
     currentFunction = n;
     loopDepth = 0;
-    // The parameters and the body share ONE scope, so
-    // "int f(int a) { int a; }" is a redefinition.
+    // Parameters and local variables use the same scope
+    // so a local variable cannot have the same name as a parameter
     pushScope(&n->body->stmts);
     for (size_t i = 0; i < n->params.size(); i++) checkParam(n->params[i]);
     for (size_t i = 0; i < n->body->stmts.size(); i++) checkStmt(n->body->stmts[i]);
     popScope();
+    // a non-void function should return a value on every path
     if (n->retType != T_VOID && !alwaysReturns(n->body)) {
         warn(n, "control may reach the end of non-void function " + quote(n->name) +
                 " without returning a value");
@@ -377,14 +403,17 @@ void TypeChecker::checkFunction(FunctionDecl* n) {
     currentFunction = NULL;
 }
 
-// ------------------------------------------------------------- statements
+// Statements
+// These functions check assignments, conditions, loops and return statements
 void TypeChecker::checkBlock(Block* n) {
+    // every block has its own scope
     pushScope(&n->stmts);
     for (size_t i = 0; i < n->stmts.size(); i++) checkStmt(n->stmts[i]);
     popScope();
 }
 
 void TypeChecker::checkAssign(AssignStmt* n) {
+    // Check the left side and the value being assigned
     checkExpr(n->target);
     Type v = value(n->value);
 
@@ -400,6 +429,7 @@ void TypeChecker::checkAssign(AssignStmt* n) {
         name = a->name;
     }
 
+    // Constants cannot be changed after they are declared
     if (sym != NULL && sym->kind == SYM_CONSTANT) {
         error(n, "cannot assign to constant " + quote(name));
     }
@@ -410,6 +440,7 @@ void TypeChecker::checkAssign(AssignStmt* n) {
 }
 
 void TypeChecker::checkIf(IfStmt* n) {
+    // The if condition must be a boolean value
     Type t = value(n->cond);
     if (!t.isError() && !t.isBool()) {
         error(n->cond, "condition of 'if' must be bool, got " + quoteType(t));
@@ -419,6 +450,7 @@ void TypeChecker::checkIf(IfStmt* n) {
 }
 
 void TypeChecker::checkWhile(WhileStmt* n) {
+    // Check the condition and then check the loop body
     Type t = value(n->cond);
     if (!t.isError() && !t.isBool()) {
         error(n->cond, "condition of 'while' must be bool, got " + quoteType(t));
@@ -429,6 +461,7 @@ void TypeChecker::checkWhile(WhileStmt* n) {
 }
 
 void TypeChecker::checkFor(ForStmt* n) {
+    // The for loop has its own scope for the loop variable
     pushScope(NULL);   // the loop variable lives in its own scope
     if (n->init != NULL) checkStmt(n->init);
     if (n->cond != NULL) {
@@ -445,6 +478,7 @@ void TypeChecker::checkFor(ForStmt* n) {
 }
 
 void TypeChecker::checkReturn(ReturnStmt* n) {
+    // Check the returned value against the function return type
     if (currentFunction == NULL) return;
     Type ret(currentFunction->retType);
     if (ret.kind == T_VOID) {
@@ -464,8 +498,10 @@ void TypeChecker::checkReturn(ReturnStmt* n) {
     }
 }
 
-// ------------------------------------------------------------ expressions
+// Expressions
+// These functions check expressions and set their types
 void TypeChecker::checkExpr(Expr* e) {
+    // Choose the expression checker based on its kind
     switch (e->kind) {
         case N_LITERAL: {
             Literal* l = static_cast<Literal*>(e);
@@ -484,6 +520,7 @@ void TypeChecker::checkExpr(Expr* e) {
 }
 
 void TypeChecker::checkIdentifier(Identifier* n) {
+    // Find the identifier and get its type
     Symbol* s = resolve(n->name, n, false);
     n->symbol = s;
     n->type = Type(T_ERROR);
@@ -500,6 +537,7 @@ void TypeChecker::checkIdentifier(Identifier* n) {
 }
 
 void TypeChecker::checkArrayAccess(ArrayAccess* n) {
+    // Find the array and check the index type
     Symbol* s = resolve(n->name, n, false);
     n->symbol = s;
     n->type = Type(T_ERROR);
@@ -518,8 +556,8 @@ void TypeChecker::checkArrayAccess(ArrayAccess* n) {
         }
         return;
     }
-    n->type = Type(s->type.kind);   // the type of one element
-    // a constant index must be inside the array
+    n->type = Type(s->type.kind);   // The type of one element
+    // if the index is a constant, check that it is inside the array
     long long v;
     if (index.isInt() && s->type.arraySize > 0 && tryEval(n->index, v) &&
         (v < 0 || v >= s->type.arraySize)) {
@@ -529,6 +567,7 @@ void TypeChecker::checkArrayAccess(ArrayAccess* n) {
 }
 
 void TypeChecker::checkCall(CallExpr* n) {
+    // Find the function and check all arguments
     Symbol* s = resolve(n->callee, n, true);
     for (size_t i = 0; i < n->args.size(); i++) value(n->args[i]);
     n->symbol = s;
@@ -538,7 +577,8 @@ void TypeChecker::checkCall(CallExpr* n) {
         error(n, quote(n->callee) + " is not a function");
         return;
     }
-    n->type = s->type;   // the value of a call has the function's return type
+    n->type = s->type;   // The value of a call has the function's return type
+    // The number of arguments must match the number of parameters
     if (n->args.size() != s->paramTypes.size()) {
         error(n, "function " + quote(n->callee) + " expects " +
                  std::to_string(s->paramTypes.size()) + " argument(s) but " +
@@ -546,6 +586,7 @@ void TypeChecker::checkCall(CallExpr* n) {
         return;
     }
     for (size_t i = 0; i < n->args.size(); i++) {
+        // Compare each argument type with its parameter type
         const Type& argType = n->args[i]->type;
         const Type& paramType = s->paramTypes[i];
         if (!argType.isError() && !paramType.isError() && !argType.equals(paramType)) {
@@ -557,11 +598,12 @@ void TypeChecker::checkCall(CallExpr* n) {
 }
 
 void TypeChecker::checkUnary(UnaryExpr* n) {
+    // First check the type of the operand
     Type t = value(n->operand);
     n->type = Type(T_ERROR);
 
     if (n->op == OP_INC || n->op == OP_DEC) {
-        // x++ and x--: the operand must be a variable or an array element
+        // ++ and -- can only be used with a variable or an array element
         Symbol* sym = NULL;
         std::string name;
         if (n->operand->kind == N_IDENTIFIER) {
@@ -594,20 +636,22 @@ void TypeChecker::checkUnary(UnaryExpr* n) {
     if (n->op == OP_NOT) {
         if (!t.isBool()) error(n, "operator 'not' requires a bool operand, got " + quoteType(t));
         else n->type = Type(T_BOOL);
-    } else {   // unary minus
+    } else {   // this is the unary minus operation
         if (!t.isInt()) error(n, "unary '-' requires an int operand, got " + quoteType(t));
         else n->type = Type(T_INT);
     }
 }
 
 void TypeChecker::checkBinary(BinaryExpr* n) {
+    // Check the types of the left and right operands
     Type l = value(n->lhs);
     Type r = value(n->rhs);
     n->type = Type(T_ERROR);
-    if (l.isError() || r.isError()) return;   // an error was already reported
+    if (l.isError() || r.isError()) return;   // One of the operands already has an error
     std::string op = opName(n->op);
     std::string got = "got " + quoteType(l) + " and " + quoteType(r);
 
+    // Check which types are allowed for this operator
     switch (n->op) {
         case OP_ADD: case OP_SUB: case OP_MUL: case OP_DIV: case OP_MOD:
             if (!l.isInt() || !r.isInt()) {
@@ -647,6 +691,7 @@ void TypeChecker::checkBinary(BinaryExpr* n) {
 }
 
 void TypeChecker::checkInitList(InitList* n) {
+    // an initializer list is only valid when it belongs to an array declaration
     for (size_t i = 0; i < n->elements.size(); i++) value(n->elements[i]);
     error(n, "an initializer list can only be used to initialize an array");
     n->type = Type(T_ERROR);

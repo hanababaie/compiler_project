@@ -1,7 +1,7 @@
-// TypeChecker.h -- semantic analysis.
-//
-// Walks the AST, uses the SymbolTable to look names up, reports semantic
-// errors, and fills in the annotations: Expr::type and the Symbol* fields.
+// TypeChecker.h is for semantic analysis of the program.
+// It uses the AST and SymbolTable to check the program and find semantic errors.
+// The TypeChecker also fills in the types and symbols inside the AST nodes.
+
 #pragma once
 #include <map>
 #include <string>
@@ -10,58 +10,62 @@
 #include "ErrorReporter.h"
 #include "SymbolTable.h"
 
+//This stores the line and column of a declaration
 struct Position {
     int line;
     int col;
 };
 
+//This class checks the semantic rules of the program
 class TypeChecker {
 public:
+    //The constructor gets the symbol table and the error reporter
     TypeChecker(SymbolTable* symbols, ErrorReporter* errors);
 
+    //Starts checking the program from its AST
     void check(Program* program);
 
 private:
-    SymbolTable* symbols;
-    ErrorReporter* errors;
-    FunctionDecl* currentFunction;   // the function whose body we are checking
-    int loopDepth;                   // how many loops we are inside (for break/continue)
+    SymbolTable* symbols;       //Stores information about declared names
+    ErrorReporter* errors;      //Reports semantic errors and warnings
+    FunctionDecl* currentFunction;   //The function we are checking now
+    int loopDepth;                   //How many loops we are inside
 
-    // For every open scope: names that are declared LATER in that scope.
-    // Used to say "used before its declaration" instead of "undeclared".
+    //For each open scope, this stores names that are declared later in that scope
+    //It helps report using a name before its declaration
     std::vector< std::map<std::string, Position> > pending;
 
-    // ---- helpers
-    void error(Node* n, const std::string& msg);
-    void warn(Node* n, const std::string& msg);
-    void pushScope(const std::vector<Stmt*>* stmts);
-    void popScope();
-    void checkBody(Stmt* s);
-    Type value(Expr* e);
-    Symbol* resolve(const std::string& name, Node* at, bool isCall);
-    Symbol* declareSymbol(Node* at, const Symbol& proto);
-    bool isConstExpr(Expr* e);
-    bool alwaysReturns(Stmt* s);
+    //General helper functions
+    void error(Node* n, const std::string& msg); //Reports an error at a node
+    void warn(Node* n, const std::string& msg); //Reports a warning at a node
+    void pushScope(const std::vector<Stmt*>* stmts); //Opens a new scope
+    void popScope(); //Closes the current scope
+    void checkBody(Stmt* s); //Checks a function or block body
+    Type value(Expr* e); //Checks an expression and returns its type
+    Symbol* resolve(const std::string& name, Node* at, bool isCall); //Finds a declared name
+    Symbol* declareSymbol(Node* at, const Symbol& proto); //adds a symbol to the current scope
+    bool isConstExpr(Expr* e); //Checks if an expression is constant
+    bool alwaysReturns(Stmt* s); //Checks if a statement always returns from a function
 
-    // ---- declarations and statements
-    void checkStmt(Stmt* s);
-    void checkVarDecl(VarDecl* n);
-    void checkConstDecl(ConstDecl* n);
-    void checkParam(Param* n);
-    void checkFunction(FunctionDecl* n);
-    void checkBlock(Block* n);
-    void checkAssign(AssignStmt* n);
-    void checkIf(IfStmt* n);
-    void checkWhile(WhileStmt* n);
-    void checkFor(ForStmt* n);
-    void checkReturn(ReturnStmt* n);
+    //Declarations and statements
+    void checkStmt(Stmt* s); //Checks a statement
+    void checkVarDecl(VarDecl* n); //Checks a variable declaration
+    void checkConstDecl(ConstDecl* n); //Checks a constant declaration
+    void checkParam(Param* n); //Checks a function parameter
+    void checkFunction(FunctionDecl* n); //Checks a function and its body
+    void checkBlock(Block* n); //Checks all statements in a block
+    void checkAssign(AssignStmt* n); //Checks an assignment
+    void checkIf(IfStmt* n); //Checks an if statement
+    void checkWhile(WhileStmt* n); //Checks a while loop
+    void checkFor(ForStmt* n); //Checks a for loop
+    void checkReturn(ReturnStmt* n); //Checks a return statement
 
-    // ---- expressions (each one sets e->type)
-    void checkExpr(Expr* e);
-    void checkIdentifier(Identifier* n);
-    void checkArrayAccess(ArrayAccess* n);
-    void checkCall(CallExpr* n);
-    void checkUnary(UnaryExpr* n);
-    void checkBinary(BinaryExpr* n);
-    void checkInitList(InitList* n);
+    //Expressions (each function sets the expression's type)
+    void checkExpr(Expr* e); //Checks an expression
+    void checkIdentifier(Identifier* n); //Checks the use of an identifier
+    void checkArrayAccess(ArrayAccess* n); //Checks access to an array element
+    void checkCall(CallExpr* n); //Checks a function call and its arguments
+    void checkUnary(UnaryExpr* n); //Checks a unary operation
+    void checkBinary(BinaryExpr* n); //Checks a binary operation
+    void checkInitList(InitList* n); //Checks an array initializer list
 };
