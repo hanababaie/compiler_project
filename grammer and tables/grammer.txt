@@ -1,0 +1,61 @@
+
+
+Program      -> TopDecl Program | eps
+TopDecl      -> final Type id = Expr ; | Type id TopRest
+TopRest      -> ( ParamsOpt ) Block | VarRest
+VarRest      -> ArrOpt InitOpt ;
+ArrOpt       -> [ intlit ] | eps
+InitOpt      -> = Initializer | eps
+Initializer  -> Expr | { Expr ExprTail }
+ExprTail     -> , Expr ExprTail | eps
+Type         -> int | bool | void
+ParamsOpt    -> Param ParamTail | eps
+ParamTail    -> , Param ParamTail | eps
+Param        -> Type id
+
+Block        -> { StmtList }
+StmtList     -> Stmt StmtList | eps
+Stmt         -> VarDecl | ConstDecl | IfStmt | WhileStmt | ForStmt | ReturnStmt | 			PrintStmt | BreakStmt | ContinueStmt | Block | SimpleStmt
+VarDecl      -> Type id VarRest
+ConstDecl    -> final Type id = Expr ;
+SimpleStmt   -> Expr AssignOpt ;
+AssignOpt    -> = Expr | eps
+IfStmt       -> if ( Expr ) Stmt ElseOpt
+ElseOpt      -> else Stmt | eps
+WhileStmt    -> while ( Expr ) Stmt
+ForStmt      -> for ( ForInit ; ExprOpt ; ForPost ) Stmt
+ForInit      -> Type id ArrOpt ForInitOpt | id LvIdx = Expr | eps
+ForInitOpt   -> = Initializer | eps
+ForPost      -> id LvIdx PostAct | eps
+LvIdx        -> [ Expr ] | eps
+PostAct      -> ++ | -- | = Expr
+ExprOpt      -> Expr | eps
+ReturnStmt   -> return ExprOpt ;
+PrintStmt    -> print Expr ;
+BreakStmt    -> break ;
+ContinueStmt -> continue ;
+
+Expr         -> Or
+Or           -> And OrP
+OrP          -> or And OrP | eps
+And          -> Eq AndP
+AndP         -> and Eq AndP | eps
+Eq           -> Rel EqP
+EqP          -> EqOp Rel EqP | eps
+EqOp         -> == | !=
+Rel          -> Add RelP
+RelP         -> RelOp Add RelP | eps
+RelOp        -> < | > | <= | >=
+Add          -> Mul AddP
+AddP         -> AddOp Mul AddP | eps
+AddOp        -> + | -
+Mul          -> Un MulP
+MulP         -> MulOp Un MulP | eps
+MulOp        -> * | / | %
+Un           -> not Un | - Un | Post
+Post         -> Primary PostP
+PostP        -> ++ PostP | -- PostP | eps
+Primary      -> intlit | true | false | id PrimTail | ( Expr )
+PrimTail     -> ( ArgsOpt ) | [ Expr ] | eps
+ArgsOpt      -> Expr ArgTail | eps
+ArgTail      -> , Expr ArgTail | eps

@@ -3,6 +3,8 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <utility>
+#include "Token.h"
 
 enum ErrorKind { //this stores the different kinds of errors that can be reported
     ERR_LEXICAL, ERR_SYNTAX, ERR_SEMANTIC 
@@ -74,27 +76,53 @@ public:
         return errorCount() > 0; 
     }
 
-    //the lexer throws away a bad character, which can make the parser report a
-    //bogus follow-up error on the same line. This removes those syntax errors
-    void removeSyntaxErrorsOnLexicalLines() {
-        std::vector<Diagnostic> kept;
+    //the lexer reports an invalid character(like as @) or an out of range number and then throws it away, so the parser only sees the remaining tokens. sometimes that removal makes the parser report a bogus syntax error whose only cause is the dropped character. 
+    //this function removes exactly that bogus error from the list of diagnostics
+    void removeSyntaxErrorsCausedByLexicalErrors(const std::vector<Token>& tokens) {
+        //we collect the positions where a error would be reported
+        std::vector<std::pair<int,int> > bogus;
+        for(size_t j = 0; j < diags.size(); j++){
+            if(diags[j].kind != ERR_LEXICAL || diags[j].isWarning){
+                continue;
+            }
 
-        //check each diagnostic to see if it should be kept
-        for (size_t i = 0; i < diags.size(); i++) {
-            bool drop = false;
-            if (diags[i].kind == ERR_SYNTAX) { //only syntax errors can be removed here
-                //check if a lexical error was reported on the same line
-                for (size_t j = 0; j < diags.size(); j++) {
-                    if (diags[j].kind == ERR_LEXICAL && !diags[j].isWarning &&
-                        diags[j].line == diags[i].line) {
-                        drop = true;
-                    }
+            //end of the last token before the lexical error
+            for(size_t t = tokens.size(); t > 0; t--){
+                const Token& pt = tokens[t - 1];
+                bool before = pt.line < diags[j].line || (pt.line == diags[j].line && pt.col < diags[j].col);
+                if(before){
+                    bogus.push_back(std::make_pair(pt.line, pt.col + (int)pt.lexeme.size()));
+                    break;
                 }
             }
-            if (!drop) //keep the diagnostic unless it is a syntax error on a lexical-error line
-                kept.push_back(diags[i]);
+
+            //start of the first token after the lexical error
+            for(size_t t = 0; t < tokens.size(); t++){
+                bool after = tokens[t].line > diags[j].line || (tokens[t].line == diags[j].line && tokens[t].col > diags[j].col);
+                if(after){
+                    bogus.push_back(std::make_pair(tokens[t].line, tokens[t].col));
+                    break;
+                }
+            }
         }
-        diags = kept; //replace the old list with the diagnostics that were kept
+
+        //drop the syntax errors reported exactly at one of those positions
+        std::vector<Diagnostic> kept;
+        for(size_t i = 0; i < diags.size(); i++){
+            bool drop = false;
+            if(diags[i].kind == ERR_SYNTAX && !diags[i].isWarning){
+                for(size_t k = 0; k < bogus.size(); k++){
+                    if (bogus[k].first == diags[i].line && bogus[k].second == diags[i].col)
+                        drop = true;
+                }
+            }
+            if(!drop){
+                kept.push_back(diags[i]);
+            }
+        }
+
+
+        diags = kept;
     }
 
     //prints everything in source order (sorted by line, then column)

@@ -55,7 +55,7 @@ private:
     Stmt* parseFunctionRest(const Token& typeTok, const Token& nameTok); //this parses the rest of a function declaration after its return type and name
     Param* parseParam(); //this parses one function parameter
     Stmt* parseVarDecl(); //this parses a variable declaration
-    Stmt* parseVarRest(const Token& typeTok, const Token& nameTok); //this parses the rest of a variable declaration after its type and name
+    Stmt* parseVarRest(const Token& typeTok, const Token& nameTok, bool consumeSemicolon = true); //this parses the rest of a variable declaration after its type and name
     Stmt* parseConstDecl(); //this parses a constant declaration
     Expr* parseInitializer(); //this parses the value used to initialize a variable or constant
 

@@ -277,7 +277,7 @@ Stmt* Parser::parseVarDecl() { //this parses a variable declaration
 }
 
 //VarRest -> [ '[' intlit ']' ] [ '=' Initializer ] ';'
-Stmt* Parser::parseVarRest(const Token& typeTok, const Token& nameTok) { //this parses the optional array size and initializer of a variable
+Stmt* Parser::parseVarRest(const Token& typeTok, const Token& nameTok, bool consumeSemicolon) { //this parses the optional array size and initializer of a variable
     VarDecl* v = new VarDecl();
 
     //store the variable's type and name
@@ -293,8 +293,8 @@ Stmt* Parser::parseVarRest(const Token& typeTok, const Token& nameTok) { //this 
     if (match(ASSIGN)) //the initializer is optional for variable declarations
         v->init = parseInitializer();
 
-    //every variable declaration must end with a semicolon.
-    expect(SEMI, "';'");
+    //ordinary declarations consume their semicolon; a for-init leaves it to parseFor.
+    if (consumeSemicolon) expect(SEMI, "';'");
     return v;
 }
 
@@ -461,18 +461,12 @@ Stmt* Parser::parseFor() { //this parses a for loop
     expect(LPAREN, "'('");
     if (!check(SEMI)) { //the init part is optional
         if (isTypeToken(cur().type)) {
-            //init is a declaration:  int i = 0
+            // A for initializer is a VarDecl without its terminating semicolon.
+            // Reuse the same parser as ordinary declarations so arrays and
+            // brace-list initializers behave identically in both contexts.
             Token typeTok = advance();
             Token nameTok = expect(IDENT, "identifier");
-            VarDecl* v = new VarDecl();
-            setPos(v, typeTok);
-            v->baseType = toTypeKind(typeTok.type);
-            v->name = nameTok.lexeme;
-
-            //a variable declared in the for-init must be initialized
-            expect(ASSIGN, "'='");
-            v->init = parseExpr();
-            f->init = v;
+            f->init = parseVarRest(typeTok, nameTok, false);
         } else { //otherwise, init must be an assignment like i = 0
             Token initTok = cur(); //we save where the init part starts, for the error message
             f->init = parseSimple(false);   //we parse it as an assignment or an expression
@@ -683,10 +677,10 @@ Expr* Parser::parseUnaryBody() { //this parses a unary expression or a postfix e
     return parsePostfix(); //if there is no unary operator, parse a postfix expression
 }
 
-//PostfixExpr -> Primary [ ++ | -- ]
+//PostfixExpr -> Primary { ++ | -- }
 Expr* Parser::parsePostfix() { //this parses a postfix expression
     Expr* p = parsePrimary();
-    if (check(INC) || check(DEC)) { //a primary expression may be followed by ++ or --
+    while (check(INC) || check(DEC)) { //a primary expression may be followed by any number of ++ or --
         Token opTok = advance();
         UnaryExpr* u = new UnaryExpr();
         setPos(u, opTok);
@@ -698,7 +692,7 @@ Expr* Parser::parsePostfix() { //this parses a postfix expression
         //mark this as a postfix operation, like x++
         u->isPostfix = true;
         u->operand = p;
-        return u;
+        p = u; //the new node becomes the operand of the next ++ or -- (so x++ ++ is nested)
     }
     return p;
 }

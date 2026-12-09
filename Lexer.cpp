@@ -328,7 +328,16 @@ Token Lexer::nextToken(){//this function decides what token should be produced n
 
             default: {
                 std::string message = "Invalid character: ";
-                message += c;
+                unsigned char code = (unsigned char)c; //we look at the byte as a positive number
+                if (code >= 32 && code < 127) { //a normal visible character, we can print it
+                    message += c;
+                } else { //not visible (or a part of a utf-8 letter), so we print its code instead
+                    const char* digits = "0123456789ABCDEF";
+                    message += "(code 0x";
+                    message += digits[code / 16];
+                    message += digits[code % 16];
+                    message += ")";
+                }
 
                 lexError(line_char, col_char, message);
                 continue;
