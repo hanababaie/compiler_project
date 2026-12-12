@@ -1,0 +1,66 @@
+# path|line:col|exact diagnostic that must appear in the compiler output (every error of the test is listed)
+# also, the number of errors must match the number of lines listed for the test
+tests/lexical_errors/test12_invalid_character.mc|2:16|Lexical Error: Invalid character: @
+tests/lexical_errors/test13_invalid_identifier.mc|2:9|Lexical Error: invalid token '123abc': identifiers cannot start with a digit
+tests/lexical_errors/test35_non_ascii_character.mc|2:15|Lexical Error: Invalid character: @
+tests/lexical_errors/test35_non_ascii_character.mc|3:15|Lexical Error: Invalid character: (code 0xC3)
+tests/lexical_errors/test35_non_ascii_character.mc|3:16|Lexical Error: Invalid character: (code 0xA9)
+tests/lexical_errors/test49_unterminated_comment.mc|2:5|Lexical Error: unterminated multi line comment (missing '*/')
+tests/lexical_errors/test50_int_out_of_range.mc|2:13|Lexical Error: integer literal '99999999999' is out of range for int
+tests/lexical_errors/test51_and_and_symbol.mc|2:19|Lexical Error: unexpected '&': use 'and' for logical conjunction
+tests/lexical_errors/test52_or_or_and_not_symbols.mc|3:16|Lexical Error: unexpected '|': use 'or' for logical disjunction
+tests/lexical_errors/test52_or_or_and_not_symbols.mc|4:14|Lexical Error: unexpected '!': use 'not' for logical negation
+tests/lexical_errors/test53_no_bogus_follow_up.mc|2:13|Lexical Error: Invalid character: @
+tests/syntax_errors/test08_missing_semicolon.mc|2:15|Syntax Error: expected ';' but found 'return'
+tests/syntax_errors/test09_missing_parenthesis.mc|2:16|Syntax Error: expected ')' but found '{'
+tests/syntax_errors/test10_invalid_expression.mc|2:18|Syntax Error: expected an expression but found '*'
+tests/syntax_errors/test11_invalid_function.mc|1:22|Syntax Error: expected ')' but found '{'
+tests/syntax_errors/test32_multiple_errors.mc|2:15|Syntax Error: expected ';' but found 'int'
+tests/syntax_errors/test32_multiple_errors.mc|3:13|Syntax Error: expected an expression but found ';'
+tests/syntax_errors/test32_multiple_errors.mc|4:15|Syntax Error: expected ')' but found '{'
+tests/syntax_errors/test32_multiple_errors.mc|7:12|Syntax Error: expected ';' but found 'return'
+tests/syntax_errors/test33_for_bad_init.mc|2:10|Syntax Error: for-loop initializer must be a declaration or an assignment
+tests/syntax_errors/test34_for_bad_post.mc|3:19|Syntax Error: for-loop update must be an assignment, 'x++' or 'x--'
+tests/syntax_errors/test47_for_array_bad_size.mc|2:17|Lexical Error: Invalid character: .
+tests/syntax_errors/test54_syntax_error_on_lexical_line.mc|2:15|Lexical Error: Invalid character: @
+tests/syntax_errors/test54_syntax_error_on_lexical_line.mc|2:19|Syntax Error: expected an expression but found ';'
+tests/semantic_errors/test15_type_mismatch.mc|2:14|Semantic Error: cannot initialize variable 'x' of type 'bool' with a value of type 'int'
+tests/semantic_errors/test16_undefined_variable.mc|3:5|Semantic Error: use of undeclared identifier 'y'
+tests/semantic_errors/test17_redeclaration.mc|3:5|Semantic Error: redefinition of 'x' in the same scope (previously declared at line 2)
+tests/semantic_errors/test18_constant_assignment.mc|3:5|Semantic Error: cannot assign to constant 'x'
+tests/semantic_errors/test19_argument_type.mc|6:21|Semantic Error: argument 2 of call to 'add': expected 'int' but got 'bool'
+tests/semantic_errors/test20_return_type.mc|2:12|Semantic Error: return type mismatch in function 'calculate': expected 'int' but got 'bool'
+tests/semantic_errors/test21_invalid_condition.mc|4:9|Semantic Error: condition of 'if' must be bool, got 'int'
+tests/semantic_errors/test22_array_index.mc|3:7|Semantic Error: array index must be int, got 'bool'
+tests/semantic_errors/test23_void_return.mc|2:5|Semantic Error: void function 'display' cannot return a value
+tests/semantic_errors/test25_use_before_declaration.mc|2:5|Semantic Error: 'x' is used before its declaration (declared later at line 3)
+tests/semantic_errors/test26_argument_count.mc|6:13|Semantic Error: function 'add' expects 2 argument(s) but 1 were given
+tests/semantic_errors/test27_invalid_arithmetic.mc|3:15|Semantic Error: operator '*' requires int operands, got 'bool' and 'int'
+tests/semantic_errors/test28_void_usage.mc|6:13|Semantic Error: void function 'display' used as a value
+tests/semantic_errors/test36_globals_bad.mc|2:1|Semantic Error: redefinition of 'g' in the same scope (previously declared at line 1)
+tests/semantic_errors/test36_globals_bad.mc|4:12|Semantic Error: cannot assign to constant 'K'
+tests/semantic_errors/test36_globals_bad.mc|4:23|Semantic Error: cannot assign a value of type 'bool' to 'g' of type 'int'
+tests/semantic_errors/test37_void_parameter.mc|1:8|Semantic Error: parameter 'p' cannot have type 'void'
+tests/semantic_errors/test37_void_parameter.mc|2:14|Semantic Error: parameter 'b' cannot have type 'void'
+tests/semantic_errors/test38_undefined_function.mc|2:13|Semantic Error: call to undeclared function 'missing'
+tests/semantic_errors/test39_function_redefinition.mc|2:1|Semantic Error: redefinition of 'f' in the same scope (previously declared at line 1)
+tests/semantic_errors/test40_break_outside_loop.mc|2:5|Semantic Error: 'break' outside of a loop
+tests/semantic_errors/test40_break_outside_loop.mc|3:17|Semantic Error: 'break' outside of a loop
+tests/semantic_errors/test41_continue_outside_loop.mc|2:5|Semantic Error: 'continue' outside of a loop
+tests/semantic_errors/test42_array_initializer.mc|2:16|Semantic Error: too many initializers for array 'a': size is 2 but 3 values were given
+tests/semantic_errors/test42_array_initializer.mc|3:20|Semantic Error: array element initializer has type 'bool', expected 'int'
+tests/semantic_errors/test42_array_initializer.mc|4:13|Semantic Error: 'c' is not an array; an initializer list cannot be used
+tests/semantic_errors/test42_array_initializer.mc|5:16|Semantic Error: array 'd' must be initialized with a list {...}
+tests/semantic_errors/test42_array_initializer.mc|6:5|Semantic Error: array 'e' must have a positive size
+tests/semantic_errors/test43_logic_types.mc|2:16|Semantic Error: operator 'and' requires bool operands, got 'int' and 'bool'
+tests/semantic_errors/test43_logic_types.mc|3:19|Semantic Error: operator 'or' requires bool operands, got 'bool' and 'int'
+tests/semantic_errors/test43_logic_types.mc|4:14|Semantic Error: operator 'not' requires a bool operand, got 'int'
+tests/semantic_errors/test43_logic_types.mc|6:19|Semantic Error: operator '==' requires operands of the same type, got 'bool' and 'int'
+tests/semantic_errors/test44_division_by_zero.mc|3:18|Semantic Error: division by zero
+tests/semantic_errors/test44_division_by_zero.mc|4:18|Semantic Error: division by zero
+tests/semantic_errors/test44_division_by_zero.mc|5:17|Semantic Error: division by zero
+tests/semantic_errors/test44_division_by_zero.mc|6:20|Semantic Error: division by zero
+tests/semantic_errors/test45_shadowing_scope_exit.mc|11:11|Semantic Error: use of undeclared identifier 'inner'
+tests/semantic_errors/test45_shadowing_scope_exit.mc|13:11|Semantic Error: use of undeclared identifier 'i'
+tests/semantic_errors/test46_postfix_on_postfix.mc|3:9|Semantic Error: operand of '++' must be a variable or array element
+tests/semantic_errors/test48_for_variable_scope.mc|5:11|Semantic Error: use of undeclared identifier 'i'

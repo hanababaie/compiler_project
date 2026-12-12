@@ -8,11 +8,7 @@ SRC      = AST.cpp ASTPrinter.cpp Lexer.cpp Parser.cpp TypeChecker.cpp main.cpp
 minic: $(SRC) $(wildcard *.h)
 	$(CXX) $(CXXFLAGS) -o $@ $(SRC)
 
-#the test runner that reads a test-suite text(see test_main.cpp)
-runner: test_main.cpp AST.cpp ASTPrinter.cpp Lexer.cpp Parser.cpp TypeChecker.cpp $(wildcard *.h)
-	$(CXX) $(CXXFLAGS) -o $@ test_main.cpp AST.cpp ASTPrinter.cpp Lexer.cpp Parser.cpp TypeChecker.cpp
-
-# run every program in tests/ and check the expected kind of result
+#run every program in tests/ and check the expected kind of result
 test: minic
 	bash tests/run_suite.sh ./minic
 
@@ -25,4 +21,4 @@ crosscheck: minic
 	python3 tools/crosscheck.py ./minic 2000
 
 clean:
-	rm -f minic runner minic.exe
+	rm -f minic minic.exe

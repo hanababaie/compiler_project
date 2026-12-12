@@ -179,8 +179,8 @@ public:
             }
 
 
-            os << std::setw(14) << s->name << std::setw(11) << s->kindName()
-               << std::setw(14) << type << std::setw(7) << scope
+            os << std::setw(14) << s->name << std::setw(14) << s->kindName()
+               << std::setw(14) << type << std::setw(14) << scope
                << std::setw(14) << s->line << info << "\n";
         }
     }

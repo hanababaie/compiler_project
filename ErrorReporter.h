@@ -87,7 +87,18 @@ public:
             }
 
             //end of the last token before the lexical error
-            for(size_t t = tokens.size(); t > 0; t--){
+            bool sameLine = false; //is there a token after the bad character on the same line?
+            for(size_t t = 0; t < tokens.size(); t++){
+                bool after = tokens[t].line > diags[j].line || (tokens[t].line == diags[j].line && tokens[t].col > diags[j].col);
+                if(after){
+                    sameLine = tokens[t].line == diags[j].line;
+                    bogus.push_back(std::make_pair(tokens[t].line, tokens[t].col));
+                    break;
+                }
+            }
+
+            //end of the last token before the lexical error
+            for(size_t t = tokens.size(); sameLine && t > 0; t--){
                 const Token& pt = tokens[t - 1];
                 bool before = pt.line < diags[j].line || (pt.line == diags[j].line && pt.col < diags[j].col);
                 if(before){

@@ -84,7 +84,11 @@ const std::unordered_map<std::string, TokenType>& Lexer::keywords(){ //map for t
 }
 
 Lexer::Lexer(const std::string& source, ErrorReporter& errors)
-    : source_code(source), error(errors) {}
+    : source_code(source), error(errors) {
+    if(source_code.compare(0, 3, "\xEF\xBB\xBF") == 0){
+        position = 3;
+    }
+}
 //lexer:: means that this function belongs to the lexer class
 //const std::string& source this means that we take a reference of the source code and the constructor can not change its content
 //ErrorReporter& errors this means that we take a reference of the object of ErrorReporter

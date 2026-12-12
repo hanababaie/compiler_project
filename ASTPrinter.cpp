@@ -57,7 +57,7 @@ static void printChild(Node* child, std::ostream& os, const std::string& prefix,
 static void printLabeledChild(const std::string& label, Node* child, std::ostream& os, const std::string& prefix, bool isLast){
     printLine(os, prefix, isLast, label);
 
-    std::string nextPrefix = prefix + (isLast ? "    " : "│   ");
+    std::string nextPrefix = prefix + (isLast ? "    " : "|   ");
 
     if(child != NULL){
         printChild(child, os, nextPrefix, true);
@@ -90,27 +90,27 @@ static void printNode(Node* n, std::ostream& os, const std::string& prefix, bool
             VarDecl* v = static_cast<VarDecl*>(n);
             std::string s = std::string("VarDecl ") + typeKindName(v->baseType) + " " + v->name; //string o the  information and its variable type and its name, sth like this => VarDecl int age
             if (v->isArray) s += "[" + std::to_string(v->arraySize) + "]"; //if it was an array we add [arraysize] to it, VarDecl int age[5]
-            printLine(os, prefix, isLast, s, isRoot); //we print the information
+            printLine(os, prefix, isLast, s + symbolNote(v->symbol), isRoot); //we print the information
             printChild(v->init, os, childPrefix, true); //and its child, for printing the inital value of the variable like x = 5
             break;
         }
 
         case N_CONSTDECL:{ //for constant values declaration
             ConstDecl* c = static_cast<ConstDecl*>(n);
-            printLine(os, prefix, isLast, std::string("ConstDecl ") + typeKindName(c->baseType) + " " + c->name, isRoot); //its info: constDecl int x
+            printLine(os, prefix, isLast, std::string("ConstDecl ") + typeKindName(c->baseType) + " " + c->name + symbolNote(c->symbol), isRoot); //its info: constDecl int x
             printChild(c->init, os, childPrefix, true);//and its child, for printing the inital value of the variable like x = 5
             break;
         }
 
         case N_PARAM:{ //for function parameters
             Param* p = static_cast<Param*>(n);
-            printLine(os, prefix, isLast, std::string("Param ") + typeKindName(p->baseType) + " " + p->name, isRoot); //info like: param int x
+            printLine(os, prefix, isLast, std::string("Param ") + typeKindName(p->baseType) + " " + p->name + symbolNote(p->symbol), isRoot); //info like: param int x
             break;
         }
 
         case N_FUNCTION:{//function declaration
             FunctionDecl* f = static_cast<FunctionDecl*>(n);
-            printLine(os, prefix, isLast, std::string("FunctionDecl ") + typeKindName(f->retType) + " " + f->name, isRoot); //info like FunctionDecl int fun
+            printLine(os, prefix, isLast, std::string("FunctionDecl ") + typeKindName(f->retType) + " " + f->name + symbolNote(f->symbol), isRoot); //info like FunctionDecl int fun
             size_t totalChildren = f->params.size() + (f->body != NULL ? 1 : 0);
 
             for(size_t i = 0; i < f->params.size(); i++){ //here it print all its parameters as its children

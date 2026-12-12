@@ -2,7 +2,7 @@
 #include "Parser.h"
 #include <cstdlib>   //atoi
 
-static const int MAX_DEPTH = 5000; //the maximum nesting depth
+static const int MAX_DEPTH = 1000; //the maximum nesting depth
 
 //helpers
 static bool isTypeToken(TokenType t){ //this checks if the token is a type
@@ -105,7 +105,7 @@ void Parser::enterNesting() { //this increases the nesting depth and checks its 
     depth++; //increase the depth
     if (depth > MAX_DEPTH) { //if the depth is greater than the allowed limit
         depth--; //undo the increase
-        softError(cur(), "nesting is too deep (limit is 5000 levels)");
+        softError(cur(), "nesting is too deep (limit is 1000 levels)");
         throw ParseError(); //stop parsing this part
     }
 }
@@ -293,7 +293,7 @@ Stmt* Parser::parseVarRest(const Token& typeTok, const Token& nameTok, bool cons
     if (match(ASSIGN)) //the initializer is optional for variable declarations
         v->init = parseInitializer();
 
-    //ordinary declarations consume their semicolon; a for-init leaves it to parseFor.
+    //Ordinary declarations consume their semicolon; a for-init leaves it to parseFor.
     if (consumeSemicolon) expect(SEMI, "';'");
     return v;
 }
@@ -455,46 +455,78 @@ static bool isValidForPost(Stmt* s) {
     return false; //anything else, like 1 + 2, is not allowed
 }
 
+
+//finds the ')' that closes the for header and moves after it
+bool Parser::skipForHeader(size_t start) {
+    int parens = 1; //we are already inside one '('
+    int braces = 0; //for array lists like = {1, 2}
+    for (size_t i = start; toks[i].type != END_OF_FILE; i++) {
+        TokenType t = toks[i].type;
+        if (t == LPAREN) {
+            parens++;
+        } else if (t == RPAREN) {
+            parens--;
+            if (parens == 0) {
+                pos = i + 1;
+                return true;
+            }
+        } else if (t == LBRACE) {
+            if (braces == 0 && toks[i - 1].type != ASSIGN)
+                return false; //this is the body, so ')' is missing
+            braces++;
+        } else if (t == RBRACE) {
+            if (braces == 0)
+                return false;
+            braces--;
+        }
+    }
+    return false;
+}
+
 Stmt* Parser::parseFor() { //this parses a for loop
     ForStmt* f = new ForStmt();
     setPos(f, advance());
     expect(LPAREN, "'('");
-    if (!check(SEMI)) { //the init part is optional
-        if (isTypeToken(cur().type)) {
-            // A for initializer is a VarDecl without its terminating semicolon.
-            // Reuse the same parser as ordinary declarations so arrays and
-            // brace-list initializers behave identically in both contexts.
-            Token typeTok = advance();
-            Token nameTok = expect(IDENT, "identifier");
-            f->init = parseVarRest(typeTok, nameTok, false);
-        } else { //otherwise, init must be an assignment like i = 0
-            Token initTok = cur(); //we save where the init part starts, for the error message
-            f->init = parseSimple(false);   //we parse it as an assignment or an expression
-            if (f->init->kind != N_ASSIGN) { //but the grammar only allows an assignment here
-                softError(initTok, "for-loop initializer must be a declaration or an assignment");
+    size_t headerStart = pos; //the first token inside the '(' of the for
+    int savedDepth = depth;
+    try {
+        if (!check(SEMI)) { //the init part is optional
+            if (isTypeToken(cur().type)) {
+                // A for initializer is a VarDecl without its terminating semicolon.
+                Token typeTok = advance();
+                Token nameTok = expect(IDENT, "identifier");
+                f->init = parseVarRest(typeTok, nameTok, false);
+            } else { //otherwise, init must be an assignment like i = 0
+                Token initTok = cur();
+                f->init = parseSimple(false);
+                if (f->init->kind != N_ASSIGN) {
+                    softError(initTok, "for-loop initializer must be a declaration or an assignment");
+                }
             }
         }
-    }
-    expect(SEMI, "';'");
+        expect(SEMI, "';'");
 
-    //the condition is optional; an empty condition means no condition here
-    if (!check(SEMI)) 
-        f->cond = parseExpr();
+        //the condition is optional
+        if (!check(SEMI))
+            f->cond = parseExpr();
+        expect(SEMI, "';'");
 
-    expect(SEMI, "';'");
-
-    //the post part is also optional
-    if (!check(RPAREN)) {
-        Token postTok = cur(); //we save where the post part starts, for the error message
-        f->post = parseSimple(false);
-        if (!isValidForPost(f->post)) { //the grammar only allows i = ..., i++ or i--
-            softError(postTok, "for-loop update must be an assignment, 'x++' or 'x--'");
+        //the post part is also optional
+        if (!check(RPAREN)) {
+            Token postTok = cur();
+            f->post = parseSimple(false);
+            if (!isValidForPost(f->post)) {
+                softError(postTok, "for-loop update must be an assignment, 'x++' or 'x--'");
+            }
         }
+        expect(RPAREN, "')'");
+    } catch (ParseError&) {
+        //the error is already reported, we jump over the rest of the header
+        depth = savedDepth;
+        if (!skipForHeader(headerStart))
+            throw; //there is no matching ')', use the normal recovery
     }
 
-    expect(RPAREN, "')'");
-
-    //parse the statement executed by the loop
     f->body = parseStmt();
     return f;
 }
@@ -630,24 +662,25 @@ static bool operatorAtLevel(int level, TokenType t, Op& op) { //this checks if a
 
 //reads  operand { operator operand }  for one precedence level
 //the loop makes the operators left-associative: a - b - c = (a - b) - c
-Expr* Parser::parseBinary(int level) { //this parses a binary expression at the given precedence level
+Expr* Parser::parseBinary(int level) {
     if (level == 6) //after all binary precedence levels, parse unary expressions
         return parseUnary();
 
-    //parse the left side using the next, higher-precedence level
     Expr* left = parseBinary(level + 1);
     Op op = OP_ADD;
-    while (operatorAtLevel(level, cur().type, op)) { //keep reading operators at this level and build a binary expression
+    int added = 0; //every operator makes the tree one level deeper
+    while (operatorAtLevel(level, cur().type, op)) {
+        enterNesting();
+        added++;
         Token opTok = advance();
         BinaryExpr* b = new BinaryExpr();
         setPos(b, opTok);
         b->op = op;
         b->lhs = left;
-
-        //parse the right side at the next precedence level
         b->rhs = parseBinary(level + 1);
-        left = b; //the new expression becomes the left side for the next operator
+        left = b;
     }
+    depth -= added;
     return left;
 }
 
@@ -678,22 +711,24 @@ Expr* Parser::parseUnaryBody() { //this parses a unary expression or a postfix e
 }
 
 //PostfixExpr -> Primary { ++ | -- }
-Expr* Parser::parsePostfix() { //this parses a postfix expression
+Expr* Parser::parsePostfix() {
     Expr* p = parsePrimary();
-    while (check(INC) || check(DEC)) { //a primary expression may be followed by any number of ++ or --
+    int added = 0; //same depth limit for long x++ ++ ++ chains
+    while (check(INC) || check(DEC)) {
+        enterNesting();
+        added++;
         Token opTok = advance();
         UnaryExpr* u = new UnaryExpr();
         setPos(u, opTok);
-        if (opTok.type == INC) //store the increment or decrement operation
+        if (opTok.type == INC)
             u->op = OP_INC;
-        else 
+        else
             u->op = OP_DEC;
-
-        //mark this as a postfix operation, like x++
         u->isPostfix = true;
         u->operand = p;
-        p = u; //the new node becomes the operand of the next ++ or -- (so x++ ++ is nested)
+        p = u;
     }
+    depth -= added;
     return p;
 }
 

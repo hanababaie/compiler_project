@@ -1,6 +1,5 @@
-// Parser.h -- builds the AST from the tokens ("recursive descent").
-//
-// Idea: there is one function for every rule of the grammar. Each function
+
+// idea: there is one function for every rule of the grammar. Each function
 // looks at the next token, decides what to read, and calls the functions of
 // the smaller rules it contains.
 //
@@ -66,6 +65,7 @@ private:
     Stmt* parseIf(); //this parses an if statement, including its condition and branches
     Stmt* parseWhile(); //this parses a while loop
     Stmt* parseFor(); //this parses a for loop
+    bool skipForHeader(size_t start); //error recovery for a broken for header
     Stmt* parseReturn(); //this parses a return statement
     Stmt* parsePrint(); //this parses a print statement
     Stmt* parseSimple(bool needSemicolon); //this parses a simple statement and optionally expects a semicolon
